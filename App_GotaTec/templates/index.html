@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A4F7C">
+<title>GotaTec · Reporta un problema en el baño</title>
+<style>
+  :root {
+    --bg: #F2F8FB; --card: #FFFFFF; --ink: #0F2A3A; --muted: #5B7384;
+    --line: #CFE0EA; --brand: #0A4F7C; --brand-2: #1B8FD0; --ok: #1E8E5A; --err: #B3261E;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0A1A24; --card: #11293A; --ink: #E8F3F9; --muted: #8FAABB;
+            --line: #234257; --brand: #4DB3EA; --brand-2: #4DB3EA; --ok: #5BD398; --err: #FF8A80; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 480px; margin: 0 auto; padding: 20px 18px 40px; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+  header svg { width: 34px; height: 34px; flex: none; }
+  header span { font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: var(--brand); }
+  h1 { font-size: 28px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .lugar { display: inline-block; background: var(--card); border: 1px solid var(--line);
+           border-radius: 999px; padding: 4px 12px; font-size: 15px; margin-bottom: 18px; }
+  label, .lbl { display: block; font-weight: 700; margin-bottom: 8px; }
+  textarea {
+    width: 100%; min-height: 130px; resize: vertical; padding: 14px; font: inherit; color: inherit;
+    background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+  }
+  textarea::placeholder { color: var(--muted); opacity: .8; }
+  .count { text-align: right; font-size: 13px; color: var(--muted); margin: 4px 2px 18px; }
+  .foto {
+    position: relative; display: flex; align-items: center; justify-content: center; gap: 10px;
+    min-height: 120px; border: 2px dashed var(--brand-2); border-radius: 14px; background: var(--card);
+    color: var(--brand); font-weight: 700; cursor: pointer; overflow: hidden; text-align: center;
+  }
+  .foto svg { width: 26px; height: 26px; }
+  .foto img { display: none; width: 100%; max-height: 300px; object-fit: cover; }
+  .foto.listo { border-style: solid; }
+  .foto.listo img { display: block; }
+  .foto.listo .txt { display: none; }
+  .cambiar { display: none; font-size: 14px; color: var(--muted); margin: 6px 2px 0; }
+  .cambiar.on { display: block; }
+  #archivo { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .trampa { position: absolute; left: -9999px; height: 0; overflow: hidden; }
+  button.enviar {
+    width: 100%; margin-top: 24px; padding: 16px; border: 0; border-radius: 14px; cursor: pointer;
+    font: inherit; font-weight: 800; font-size: 18px; color: #fff; background: var(--brand);
+  }
+  @media (prefers-color-scheme: dark) { button.enviar { color: #062033; } }
+  button.enviar:disabled { opacity: .6; cursor: wait; }
+  button:focus-visible, textarea:focus-visible, .foto:focus-within { outline: 3px solid var(--brand-2); outline-offset: 2px; }
+  .error { color: var(--err); font-weight: 600; min-height: 1.4em; margin: 14px 2px 0; }
+  .gracias { display: none; text-align: center; padding-top: 30px; }
+  .gracias.on { display: block; }
+  .gracias .gota { width: 92px; height: 92px; margin: 0 auto 14px; animation: caer .7s ease-out both; }
+  @keyframes caer { from { transform: translateY(-40px) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+  .gracias h2 { font-size: 26px; margin: 0 0 6px; color: var(--ok); }
+  .gracias p { color: var(--muted); margin: 0 0 24px; }
+  .otro { background: none; border: 2px solid var(--brand); color: var(--brand); padding: 12px 22px;
+          border-radius: 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .gracias .gota { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 4C32 4 10 28 10 41a22 22 0 0 0 44 0C54 28 32 4 32 4Z" fill="#1B8FD0"/>
+      <path d="M20 42a12 12 0 0 0 9 11" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".75"/>
+    </svg>
+    <span>GotaTec</span>
+  </header>
+
+  <section id="formulario">
+    <h1>¿Algo no funciona en el baño?</h1>
+    <p class="sub">Cuéntanos qué pasó y mándanos una foto. Nosotros lo atendemos.</p>
+    {% if lugar %}<div class="lugar">Baño: {{ lugar }}</div>{% endif %}
+
+    <form id="form" novalidate>
+      <input type="hidden" name="lugar" value="{{ lugar }}">
+      <div class="trampa" aria-hidden="true"><input type="text" name="web" tabindex="-1" autocomplete="off"></div>
+
+      <label for="descripcion">¿Qué pasó?</label>
+      <textarea id="descripcion" name="descripcion" maxlength="1000" required
+        placeholder="Ejemplo: la llave del segundo lavabo no deja de gotear"></textarea>
+      <div class="count"><span id="n">0</span>/1000</div>
+
+      <span class="lbl">Foto del problema</span>
+      <div class="foto" id="zona">
+        <span class="txt" style="display:flex;align-items:center;gap:10px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          Tomar o elegir foto
+        </span>
+        <img id="vista" alt="Vista previa de la foto">
+        <input type="file" id="archivo" accept="image/*" aria-label="Tomar o elegir foto">
+      </div>
+      <p class="cambiar" id="cambiar">Toca la foto para cambiarla.</p>
+
+      <p class="error" id="error" role="alert"></p>
+      <button class="enviar" id="btn" type="submit">Enviar reporte</button>
+    </form>
+  </section>
+
+  <section class="gracias" id="gracias" aria-live="polite">
+    <svg class="gota" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 4C32 4 10 28 10 41a22 22 0 0 0 44 0C54 28 32 4 32 4Z" fill="#1E8E5A"/>
+      <path d="M22 38l7 7 14-15" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <h2>¡Reporte enviado!</h2>
+    <p>Gracias por avisar. Ya lo recibimos.</p>
+    <button class="otro" id="otro" type="button">Enviar otro reporte</button>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const form = $("form"), archivo = $("archivo"), zona = $("zona"), vista = $("vista");
+let fotoListo = null; // Blob ya comprimido
+
+$("descripcion").addEventListener("input", (e) => { $("n").textContent = e.target.value.length; });
+
+// Comprime la foto en el teléfono antes de subirla: envío mucho más rápido.
+function comprimir(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 1400, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((b) => resolve({ blob: b || file, url }), "image/jpeg", 0.8);
+    };
+    img.onerror = () => resolve({ blob: file, url });
+    img.src = url;
+  });
+}
+
+archivo.addEventListener("change", async () => {
+  const f = archivo.files[0];
+  if (!f) return;
+  const { blob, url } = await comprimir(f);
+  fotoListo = blob;
+  vista.src = url;
+  zona.classList.add("listo");
+  $("cambiar").classList.add("on");
+  $("error").textContent = "";
+});
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("error"), btn = $("btn");
+  const desc = $("descripcion").value.trim();
+  if (desc.length < 5) { err.textContent = "Describe el problema con al menos unas palabras."; return; }
+  if (!fotoListo) { err.textContent = "Agrega una foto como evidencia."; return; }
+
+  const datos = new FormData(form);
+  datos.set("descripcion", desc);
+  datos.set("foto", fotoListo, "evidencia.jpg");
+
+  err.textContent = ""; btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    const r = await fetch("/enviar", { method: "POST", body: datos });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "No se pudo enviar.");
+    $("formulario").style.display = "none";
+    $("gracias").classList.add("on");
+  } catch (ex) {
+    err.textContent = ex.message === "Failed to fetch" ? "Sin conexión. Revisa tu internet e intenta de nuevo." : ex.message;
+  } finally {
+    btn.disabled = false; btn.textContent = "Enviar reporte";
+  }
+});
+
+$("otro").addEventListener("click", () => {
+  form.reset(); fotoListo = null; vista.removeAttribute("src");
+  zona.classList.remove("listo"); $("cambiar").classList.remove("on"); $("n").textContent = "0";
+  $("gracias").classList.remove("on"); $("formulario").style.display = "";
+});
+</script>
+</body>
+</html>
