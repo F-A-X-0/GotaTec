@@ -29,6 +29,10 @@
   .lugar { display: inline-block; background: var(--card); border: 1px solid var(--line);
            border-radius: 999px; padding: 4px 12px; font-size: 15px; margin-bottom: 18px; }
   label, .lbl { display: block; font-weight: 700; margin-bottom: 8px; }
+  select {
+    width: 100%; padding: 13px 14px; margin-bottom: 18px; font: inherit; color: inherit;
+    background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+  }
   textarea {
     width: 100%; min-height: 130px; resize: vertical; padding: 14px; font: inherit; color: inherit;
     background: var(--card); border: 2px solid var(--line); border-radius: 14px;
@@ -55,7 +59,7 @@
   }
   @media (prefers-color-scheme: dark) { button.enviar { color: #062033; } }
   button.enviar:disabled { opacity: .6; cursor: wait; }
-  button:focus-visible, textarea:focus-visible, .foto:focus-within { outline: 3px solid var(--brand-2); outline-offset: 2px; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, .foto:focus-within { outline: 3px solid var(--brand-2); outline-offset: 2px; }
   .error { color: var(--err); font-weight: 600; min-height: 1.4em; margin: 14px 2px 0; }
   .gracias { display: none; text-align: center; padding-top: 30px; }
   .gracias.on { display: block; }
@@ -84,8 +88,21 @@
     {% if lugar %}<div class="lugar">Baño: {{ lugar }}</div>{% endif %}
 
     <form id="form" novalidate>
-      <input type="hidden" name="lugar" value="{{ lugar }}">
       <div class="trampa" aria-hidden="true"><input type="text" name="web" tabindex="-1" autocomplete="off"></div>
+
+      <label for="lugar">¿En qué baño estás?</label>
+      <select id="lugar" name="lugar" required>
+        <option value="" disabled {% if not lugar %}selected{% endif %}>Selecciona el baño</option>
+        <option value="ED T - Hombres" {% if lugar == "ED T - Hombres" %}selected{% endif %}>ED T - Hombres</option>
+        <option value="ED T - Mujeres" {% if lugar == "ED T - Mujeres" %}selected{% endif %}>ED T - Mujeres</option>
+        <option value="ED E - Hombres" {% if lugar == "ED E - Hombres" %}selected{% endif %}>ED E - Hombres</option>
+        <option value="ED E - Mujeres" {% if lugar == "ED E - Mujeres" %}selected{% endif %}>ED E - Mujeres</option>
+        <option value="ED W - Hombres" {% if lugar == "ED W - Hombres" %}selected{% endif %}>ED W - Hombres</option>
+        <option value="ED W - Mujeres" {% if lugar == "ED W - Mujeres" %}selected{% endif %}>ED W - Mujeres</option>
+        {% if lugar and lugar not in ["ED T - Hombres", "ED T - Mujeres", "ED E - Hombres", "ED E - Mujeres", "ED W - Hombres", "ED W - Mujeres"] %}
+          <option value="{{ lugar }}" selected>{{ lugar }}</option>
+        {% endif %}
+      </select>
 
       <label for="descripcion">¿Qué pasó?</label>
       <textarea id="descripcion" name="descripcion" maxlength="1000" required
@@ -157,11 +174,14 @@ archivo.addEventListener("change", async () => {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = $("error"), btn = $("btn");
+  const lugarVal = $("lugar").value;
   const desc = $("descripcion").value.trim();
+  if (!lugarVal) { err.textContent = "Selecciona el baño donde estás."; return; }
   if (desc.length < 5) { err.textContent = "Describe el problema con al menos unas palabras."; return; }
   if (!fotoListo) { err.textContent = "Agrega una foto como evidencia."; return; }
 
   const datos = new FormData(form);
+  datos.set("lugar", lugarVal);
   datos.set("descripcion", desc);
   datos.set("foto", fotoListo, "evidencia.jpg");
 
@@ -180,7 +200,10 @@ form.addEventListener("submit", async (e) => {
 });
 
 $("otro").addEventListener("click", () => {
-  form.reset(); fotoListo = null; vista.removeAttribute("src");
+  const lugarActual = $("lugar").value;
+  form.reset();
+  if (lugarActual) $("lugar").value = lugarActual;
+  fotoListo = null; vista.removeAttribute("src");
   zona.classList.remove("listo"); $("cambiar").classList.remove("on"); $("n").textContent = "0";
   $("gracias").classList.remove("on"); $("formulario").style.display = "";
 });
