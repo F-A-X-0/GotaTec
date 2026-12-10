@@ -1,12 +1,14 @@
 """GotaTec - Sistema de reportes de baños."""
+import base64
 import io
+import json
 import logging
 import os
-import smtplib
 import threading
 import time
+import urllib.error
+import urllib.request
 from collections import defaultdict, deque
-from email.message import EmailMessage
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
@@ -18,11 +20,10 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB máximo
 logging.basicConfig(level=logging.INFO)
 
-SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USER = os.getenv("SMTP_USER", "")
-SMTP_PASS = os.getenv("SMTP_PASS", "")
-MAIL_TO = os.getenv("MAIL_TO", "")
+# Se leen desde variables de entorno (Render o .env)
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+MAIL_FROM = os.getenv("MAIL_FROM", "").strip()
+MAIL_TO = os.getenv("MAIL_TO", "").strip()
 
 # Límite simple anti-spam: 5 reportes cada 10 minutos por dispositivo
 LIMITE, VENTANA = 5, 600
@@ -52,29 +53,54 @@ def procesar_foto(archivo) -> bytes:
 
 def enviar_correo(descripcion: str, lugar: str, foto: bytes) -> None:
     try:
-        msg = EmailMessage()
+        if not BREVO_API_KEY or not MAIL_FROM or not MAIL_TO:
+            raise ValueError("Faltan variables de entorno BREVO_API_KEY, MAIL_FROM o MAIL_TO")
+
         asunto = "GotaTec: nuevo reporte de baño"
         if lugar:
             asunto += f" ({lugar})"
-        msg["Subject"] = asunto
-        msg["From"] = SMTP_USER
-        msg["To"] = MAIL_TO
+
         fecha = time.strftime("%d/%m/%Y %H:%M")
-        msg.set_content(
+        cuerpo = (
             f"Nuevo reporte recibido por GotaTec\n\n"
             f"Fecha: {fecha}\n"
             f"Ubicación: {lugar or 'No especificada'}\n\n"
             f"Descripción:\n{descripcion}\n\n"
             f"La foto va adjunta."
         )
-        msg.add_attachment(
-            foto, maintype="image", subtype="jpeg", filename="evidencia.jpg"
+
+        payload = {
+            "sender": {"name": "GotaTec", "email": MAIL_FROM},
+            "to": [{"email": MAIL_TO}],
+            "subject": asunto,
+            "textContent": cuerpo,
+        }
+
+        if foto:
+            payload["attachment"] = [
+                {
+                    "content": base64.b64encode(foto).decode("utf-8"),
+                    "name": "evidencia.jpg",
+                }
+            ]
+
+        datos = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=datos,
+            headers={
+                "accept": "application/json",
+                "api-key": BREVO_API_KEY,
+                "content-type": "application/json",
+            },
+            method="POST",
         )
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as s:
-            s.starttls()
-            s.login(SMTP_USER, SMTP_PASS)
-            s.send_message(msg)
-        app.logger.info("Reporte enviado (%s)", lugar or "sin lugar")
+
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            app.logger.info("Reporte enviado (%s) - HTTP %s", lugar or "sin lugar", resp.status)
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode("utf-8", errors="ignore")
+        app.logger.error("Error HTTP Brevo %s: %s", e.code, detalle)
     except Exception:
         app.logger.exception("No se pudo enviar el correo")
 
